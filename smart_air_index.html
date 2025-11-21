@@ -1,0 +1,411 @@
+<!--
+  Smart Air - Single-file Website
+  --------------------------------
+  - Save this file as: index.html
+  - Open locally in browser or host on any static host (GitHub Pages, Netlify, Vercel).
+
+  Features implemented in this single HTML file:
+  - Responsive landing page: Hero, Services, Products gallery, About, Contact.
+  - Products data stored in localStorage as JSON (so you can add/edit products without a server).
+  - Admin panel (click "Admin" and enter password) to add / edit / delete products.
+  - Simple image URL support for product images. For local images, upload somewhere (Imgur, Cloudinary) or host along with file.
+
+  Admin password (default): smartair123
+  How to edit content:
+  - To edit static text (titles, descriptions), open this file in a text editor and change the HTML directly.
+  - To add products dynamically (without editing code), open the Admin panel in the site and use the "Add product" form.
+  - To reset products to demo, open Dev Tools -> Console and run: localStorage.removeItem('smartAir_products') then refresh.
+
+  Deployment:
+  - Quick local test: run `python -m http.server 8000` in the folder and open http://localhost:8000
+  - GitHub Pages: create a repo, push this file as index.html to main branch and enable Pages for the repo.
+  - Netlify/Vercel: drag-and-drop the file or connect the repo.
+
+  Note: This is a starter site. If you want a CMS (WordPress) or a server-backed store (inventory, orders), I can make that next.
+-->
+
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Smart Air - بيع وصيانة التكييفات | Smart Air</title>
+  <meta name="description" content="Smart Air - بيع وشراء وصيانة جميع أنواع التكييفات وأجهزة التبريد. مخزن ومحل معتمد وقطع غيار أصلية.">
+
+  <!-- Simple CSS (mobile-first) -->
+  <style>
+    :root{--accent:#0077b6;--dark:#0b2545;--muted:#666}
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial;line-height:1.5;margin:0;color:#111;background:#f7fbff}
+    header{background:linear-gradient(90deg,var(--accent),#00a6ff);color:white;padding:28px 16px}
+    .container{max-width:1100px;margin:0 auto;padding:20px}
+    .nav{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .brand{font-weight:700;font-size:20px}
+    nav a{color:rgba(255,255,255,0.95);text-decoration:none;margin-left:12px}
+    .hero{display:grid;grid-template-columns:1fr;padding:28px 0;gap:18px}
+    .hero h1{font-size:28px;margin:0 0 12px}
+    .hero p{margin:0 0 18px;color:rgba(255,255,255,0.95)}
+    .btn{display:inline-block;padding:10px 16px;border-radius:10px;background:white;color:var(--accent);font-weight:600;text-decoration:none}
+
+    main{padding:26px 0}
+    .grid{display:grid;gap:16px}
+    /* Services */
+    .services{background:white;padding:18px;border-radius:14px;box-shadow:0 6px 18px rgba(11,37,69,0.06)}
+    .services .items{display:grid;grid-template-columns:repeat(1,1fr);gap:14px}
+    .service{padding:12px;border-radius:10px;border:1px solid #eef6ff}
+
+    /* Products */
+    .products{display:grid;grid-template-columns:repeat(1,1fr);gap:14px}
+    .card{background:white;border-radius:12px;overflow:hidden;box-shadow:0 6px 18px rgba(11,37,69,0.04)}
+    .card img{width:100%;height:180px;object-fit:cover;display:block}
+    .card .body{padding:12px}
+    .price{font-weight:700;color:var(--accent);margin-top:6px}
+
+    footer{padding:18px 0;color:var(--muted)}
+
+    /* Admin button */
+    .admin-btn{background:transparent;border:1px solid rgba(255,255,255,0.2);color:white;padding:6px 10px;border-radius:8px}
+
+    /* Responsive */
+    @media(min-width:720px){
+      .hero{grid-template-columns:1fr 420px}
+      .services .items{grid-template-columns:repeat(2,1fr)}
+      .products{grid-template-columns:repeat(3,1fr)}
+    }
+    @media(min-width:1024px){
+      .products{grid-template-columns:repeat(4,1fr)}
+      .hero h1{font-size:36px}
+    }
+
+    /* Modal styles */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:none;align-items:center;justify-content:center;padding:20px}
+    .modal{background:white;padding:18px;border-radius:12px;max-width:720px;width:100%;box-shadow:0 10px 40px rgba(2,6,23,0.2)}
+    .form-row{display:flex;gap:10px;flex-wrap:wrap}
+    input,textarea,select{padding:8px;border-radius:8px;border:1px solid #ddd;width:100%}
+    label{font-size:13px;color:#333}
+    .small{font-size:13px;color:var(--muted)}
+    .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+
+    /* product controls */
+    .p-controls{display:flex;gap:8px;margin-top:8px}
+    .p-controls button{padding:6px 8px;border-radius:8px;border:none;background:#eee}
+
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">Smart Air</div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <a class="admin-btn" id="openAdmin">Admin</a>
+        <nav style="display:flex;gap:8px;align-items:center">
+          <a href="#services">خدماتنا</a>
+          <a href="#products">المنتجات</a>
+          <a href="#about">عنّا</a>
+          <a href="#contact">تواصل</a>
+        </nav>
+      </div>
+    </div>
+    <div class="container hero">
+      <div>
+        <h1>Smart Air — بيع وشراء وصيانة التكييفات وأجهزة التبريد</h1>
+        <p>مخزن مجهز ومحل معتمد. تركيب، شحن فريون، صيانة دورية، وقطع غيار أصلية. فريق فني محترف وخدمة ما بعد البيع.</p>
+        <a class="btn" href="#contact">اطلب معاينة</a>
+      </div>
+      <div style="align-self:center">
+        <div class="card" style="overflow:hidden">
+          <img src="/mnt/data/photo_2_2025-11-21_16-07-58.jpg" alt="تكييف">
+          <div class="body" style="padding:14px">
+            <div style="font-weight:700">تركيب احترافي وسريع</div>
+            <div class="small">خدمة مع ضمان وتركيب على يد فنيين معتمدين.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Services -->
+    <section id="services" class="services grid">
+      <h2>خدماتنا</h2>
+      <div class="items">
+        <div class="service">
+          <strong>بيع أجهزة تكييف</strong>
+          <div class="small">موديلات جديدة ومضمونة من أفضل الماركات.</div>
+        </div>
+        <div class="service">
+          <strong>شراء أجهزة مستعملة</strong>
+          <div class="small">نشتري التكييفات المستعملة بأسعار مناسبة.</div>
+        </div>
+        <div class="service">
+          <strong>صيانة دورية</strong>
+          <div class="small">تشخيص شامل وإصلاح مع ضمان جودة.</div>
+        </div>
+        <div class="service">
+          <strong>شحن فريون وتركيب</strong>
+          <div class="small">معدات وأدوات متطورة وتركيب آمن.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Products -->
+    <section id="products" style="margin-top:20px">
+      <h2>منتجاتنا</h2>
+      <div id="productsGrid" class="products"></div>
+      <div id="noProducts" class="small" style="display:none">لا يوجد منتجات. افتح لوحة التحكم لإضافة منتجات.</div>
+    </section>
+
+    <!-- About -->
+    <section id="about" style="margin-top:20px">
+      <h2>عن Smart Air</h2>
+      <div class="card" style="padding:12px">
+        <p>Smart Air مؤسسة متخصصة في بيع وصيانة أجهزة التكييف والتبريد. هدفنا تقديم خدمة سريعة، واضحة، وبأسعار مناسبة. فريقنا من الفنيين معتمدون ومدربون على أحدث طرق الصيانة والتركيب.</p>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" style="margin-top:20px">
+      <h2>تواصل معنا</h2>
+      <div class="card" style="padding:12px">
+        <p class="small">للطلبات والمعاينات تواصل عبر الواتساب أو الهاتف:</p>
+        <p><strong>واتساب</strong>: <a id="waLink" href="https://wa.me/201271312679" target="_blank">+201271312679</a></p>
+        <p><strong>الهاتف</strong>: +201118052111</p>
+        <p><strong>العنوان</strong>: شارع الشركات - الزاوية الحمراء - القاهرة</p>
+        <p><strong>الإيميل</strong>: smarairbuisness@gmail.com</p>
+        <p><strong>فيسبوك</strong>: <a href="https://www.facebook.com/help/203523569682738/?helpref=uf_share" target="_blank">صفحتنا على فيسبوك</a></p>
+        <p class="small">أو املأ النموذج أدناه وسنعاود الاتصال بك.</p>
+
+        <form id="contactForm" onsubmit="event.preventDefault();alert('تم إرسال الطلب — سنعاود الاتصال بك');">
+          <div class="form-row">
+            <input name="name" placeholder="الاسم" required>
+            <input name="phone" placeholder="رقم الهاتف" required>
+          </div>
+          <div style="margin-top:8px">
+            <textarea name="message" rows="3" placeholder="رسالتك / تفاصيل الطلب"></textarea>
+          </div>
+          <div class="actions">
+            <button class="btn" type="submit">إرسال</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div class="small">© <span id="year"></span> Smart Air — كل الحقوق محفوظة</div>
+      <div class="small">Designed with care.</div>
+    </div>
+  </footer>
+
+  <!-- Admin Modal -->
+  <div id="modal" class="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Initialization ----------
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // Default demo products (will only apply if no products in localStorage)
+    const demoProducts = [
+      {id: genId(), title: 'تكييف سبليت 1.5 حصان', price: '8500 جنيه', img: 'https://images.unsplash.com/photo-1560184897-6a4a7d2b4bde?q=80&w=1200&auto=format&fit=crop&ixlib=rb-4.0.3&s=7e6e9b8efc', desc: 'موديل حديث وكفاءة عالية', stock: 10},
+      {id: genId(), title: 'تكييف شباك 1 حصان', price: '4200 جنيه', img: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?q=80&w=1200&auto=format&fit=crop&ixlib=rb-4.0.3&s=8f6b497b3a', desc: 'مثالي لغرف النوم والمكاتب الصغيرة', stock: 6}
+    ];
+
+    function genId(){return 'p_'+Math.random().toString(36).slice(2,9)}
+
+    function getProducts(){
+      try{
+        const raw = localStorage.getItem('smartAir_products');
+        if(!raw) return demoProducts.slice();
+        return JSON.parse(raw);
+      }catch(e){console.error(e);return demoProducts.slice()}
+    }
+    function saveProducts(list){localStorage.setItem('smartAir_products', JSON.stringify(list));}
+
+    // Render products
+    function renderProducts(){
+      const grid = document.getElementById('productsGrid');
+      const products = getProducts();
+      grid.innerHTML = '';
+      if(!products || products.length===0){document.getElementById('noProducts').style.display='block';return}
+      document.getElementById('noProducts').style.display='none';
+      products.forEach(p=>{
+        const el = document.createElement('div');el.className='card';
+        el.innerHTML = `
+          <img src="${p.img}" alt="${escapeHtml(p.title)}" onerror="this.src='https://via.placeholder.com/400x300?text=No+Image'">
+          <div class='body'>
+            <div style='display:flex;justify-content:space-between;align-items:center'>
+              <div style='font-weight:700'>${escapeHtml(p.title)}</div>
+              <div class='price'>${escapeHtml(p.price)}</div>
+            </div>
+            <div class='small'>${escapeHtml(p.desc || '')}</div>
+            <div class='p-controls'>
+              <button onclick='buyProduct("${p.id}")'>اطلب الآن</button>
+              <button onclick='openEditProduct("${p.id}")'>تعديل</button>
+              <button onclick='deleteProduct("${p.id}")'>حذف</button>
+            </div>
+          </div>`;
+        grid.appendChild(el);
+      })
+    }
+
+    function escapeHtml(s){return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}
+
+    // Buy -> opens whatsapp prefilled
+    function buyProduct(id){
+      const p = getProducts().find(x=>x.id===id);
+      if(!p) return alert('المنتج غير موجود');
+      const wa = document.getElementById('waLink').href || 'https://wa.me/201234567890';
+      const phone = wa.split('wa.me/')[1] || '201234567890';
+      const text = encodeURIComponent(`مرحبا، أرغب بطلب المنتج: ${p.title} - ${p.price}`);
+      window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+    }
+
+    // ---------- Admin actions ----------
+    const adminPassword = 'smartair123'; // يمكنك تغييره داخل الملف
+
+    document.getElementById('openAdmin').addEventListener('click',()=>{
+      openModal(`<h3>دخول لوحة التحكم</h3>
+        <div class='form-row' style='margin-top:8px'><input id='pwd' placeholder='كلمة المرور'></div>
+        <div class='actions'><button onclick='loginAdmin()' class='btn'>دخول</button></div>`);
+    });
+
+    function openModal(html){document.getElementById('modalContent').innerHTML=html;document.getElementById('modal').style.display='flex'}
+    function closeModal(){document.getElementById('modal').style.display='none'}
+
+    window.loginAdmin = function(){
+      const v = document.getElementById('pwd').value;
+      if(v===adminPassword){
+        showAdminPanel();
+      }else alert('كلمة مرور خاطئة');
+    }
+
+    function showAdminPanel(){
+      const html = `
+        <h3>لوحة تحكم Smart Air</h3>
+        <div style='margin-top:8px' class='small'>أضف، عدل، أو احذف منتجات. التغييرات تحفظ محليًا في هذا المتصفح.</div>
+        <hr>
+        <h4>إضافة منتج جديد</h4>
+        <div class='form-row'>
+          <input id='p_title' placeholder='اسم المنتج'>
+          <input id='p_price' placeholder='السعر (مثال: 8500 جنيه)'>
+        </div>
+        <div style='margin-top:8px' class='form-row'>
+          <input id='p_img' placeholder='رابط الصورة (URL)'>
+          <input id='p_stock' placeholder='الكمية المتاحة'>
+        </div>
+        <div style='margin-top:8px'>
+          <textarea id='p_desc' rows='3' placeholder='وصف قصير'></textarea>
+        </div>
+        <div class='actions'>
+          <button class='btn' onclick='addProduct()'>إضافة منتج</button>
+          <button onclick='exportProducts()'>تصدير JSON</button>
+          <button onclick='importProductsPrompt()'>استيراد JSON</button>
+          <button onclick='closeModal()'>إغلاق</button>
+        </div>
+        <hr>
+        <h4>المنتجات الحالية</h4>
+        <div id='adminList' class='small'></div>
+      `;
+      openModal(html);
+      renderAdminList();
+    }
+
+    function renderAdminList(){
+      const list = getProducts();
+      const wrap = document.getElementById('adminList');
+      if(!wrap) return;
+      wrap.innerHTML = '';
+      list.forEach(p=>{
+        const div = document.createElement('div');
+        div.style.borderTop='1px solid #eee';div.style.padding='8px 0';
+        div.innerHTML = `<strong>${escapeHtml(p.title)}</strong> — ${escapeHtml(p.price)} <div class='small'>${escapeHtml(p.desc||'')}</div>
+          <div style='margin-top:6px'>
+            <button onclick='openEditProduct("${p.id}")'>تعديل</button>
+            <button onclick='deleteProduct("${p.id}")'>حذف</button>
+          </div>`;
+        wrap.appendChild(div);
+      })
+    }
+
+    window.addProduct = function(){
+      const title = document.getElementById('p_title').value.trim();
+      const price = document.getElementById('p_price').value.trim();
+      const img = document.getElementById('p_img').value.trim();
+      const desc = document.getElementById('p_desc').value.trim();
+      const stock = parseInt(document.getElementById('p_stock').value) || 0;
+      if(!title||!price){return alert('أدخل اسم وسعر المنتج')}
+      const list = getProducts();
+      const p = {id: genId(), title, price, img: img||'https://via.placeholder.com/400x300?text=No+Image', desc, stock};
+      list.unshift(p);
+      saveProducts(list);
+      renderProducts();
+      renderAdminList();
+      document.getElementById('p_title').value='';document.getElementById('p_price').value='';document.getElementById('p_img').value='';document.getElementById('p_desc').value='';document.getElementById('p_stock').value='';
+      alert('تم إضافة المنتج');
+    }
+
+    window.openEditProduct = function(id){
+      const p = getProducts().find(x=>x.id===id);if(!p)return alert('غير موجود');
+      openModal(`<h3>تعديل المنتج</h3>
+        <div class='form-row' style='margin-top:8px'>
+          <input id='edit_title' value='${escapeHtml(p.title)}'>
+          <input id='edit_price' value='${escapeHtml(p.price)}'>
+        </div>
+        <div style='margin-top:8px' class='form-row'>
+          <input id='edit_img' value='${escapeHtml(p.img)}'>
+          <input id='edit_stock' value='${escapeHtml(p.stock||0)}'>
+        </div>
+        <div style='margin-top:8px'><textarea id='edit_desc' rows='3'>${escapeHtml(p.desc||'')}</textarea></div>
+        <div class='actions'>
+          <button class='btn' onclick='saveEdit("${p.id}")'>حفظ</button>
+          <button onclick='closeModal()'>إلغاء</button>
+        </div>`);
+    }
+
+    window.saveEdit = function(id){
+      const list = getProducts();
+      const idx = list.findIndex(x=>x.id===id);if(idx<0)return alert('غير موجود');
+      list[idx].title = document.getElementById('edit_title').value.trim();
+      list[idx].price = document.getElementById('edit_price').value.trim();
+      list[idx].img = document.getElementById('edit_img').value.trim()||list[idx].img;
+      list[idx].desc = document.getElementById('edit_desc').value.trim();
+      list[idx].stock = parseInt(document.getElementById('edit_stock').value)||0;
+      saveProducts(list);renderProducts();renderAdminList();closeModal();alert('تم الحفظ');
+    }
+
+    window.deleteProduct = function(id){
+      if(!confirm('هل تريد حذف هذا المنتج؟')) return;
+      let list = getProducts();
+      list = list.filter(x=>x.id!==id);
+      saveProducts(list);renderProducts();renderAdminList();
+    }
+
+    // Export / Import
+    window.exportProducts = function(){
+      const data = JSON.stringify(getProducts(), null, 2);
+      const blob = new Blob([data], {type: 'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');a.href=url;a.download='smartair_products.json';a.click();URL.revokeObjectURL(url);
+    }
+    window.importProductsPrompt = function(){
+      const json = prompt('ألصق JSON هنا لاستيراد المنتجات (سيحل محل الموجود)');
+      if(!json) return;
+      try{const parsed = JSON.parse(json);if(!Array.isArray(parsed)) throw new Error('JSON يجب أن يكون مصفوفة');saveProducts(parsed);renderProducts();renderAdminList();alert('تم الاستيراد');closeModal();}catch(e){alert('خطأ في JSON: '+e.message)}
+    }
+
+    // Helper: open with prefilled WA number based on contact link
+    (function init(){
+      renderProducts();
+      // if first time using localStorage, save defaults
+      if(!localStorage.getItem('smartAir_products')) saveProducts(getProducts());
+    })();
+
+  </script>
+</body>
+</html>
